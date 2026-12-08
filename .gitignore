@@ -4,3 +4,5 @@ shots/
 runs/
 .env
 *.log
+
+!data/runs/*.jsonl
