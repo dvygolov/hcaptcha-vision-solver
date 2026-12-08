@@ -1,0 +1,44 @@
+{
+  "name": "hcaptcha-vision-solver",
+  "version": "1.0.0",
+  "description": "Instruction-driven hCaptcha solver: reads the challenge prompt, screenshots the widget, asks a vision model, and clicks in a real browser.",
+  "keywords": [
+    "hcaptcha",
+    "captcha",
+    "vision",
+    "playwright",
+    "cdp",
+    "automation",
+    "gemini"
+  ],
+  "license": "MIT",
+  "author": "dvygolov",
+  "type": "commonjs",
+  "bin": {
+    "hcaptcha-vision-solver": "scripts/solve.js"
+  },
+  "scripts": {
+    "plan": "node scripts/solve.js",
+    "batch": "node scripts/run.js",
+    "report": "node scripts/report.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "files": [
+    "scripts",
+    "references",
+    "SKILL.md",
+    "README.md",
+    "README.en.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "peerDependencies": {
+    "playwright-core": ">=1.40"
+  },
+  "peerDependenciesMeta": {
+    "playwright-core": {
+      "optional": true
+    }
+  }
+}
