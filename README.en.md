@@ -16,11 +16,11 @@ Verified against a live site with a real sitekey: three AZcaptcha runs → `ERRO
 
 | target | runs | solved | mean | min–max |
 | --- | --- | --- | --- | --- |
-| hCaptcha demo page | 8 | 8 | 41.3 s | 36.9–47.0 s |
-| hosting panel login | 22 | 22 | 43.0 s | 38.1–48.1 s |
-| **total** | **30** | **30 (100%)** | **42.8 s** | **36.1–48.1 s** |
+| hCaptcha demo page | 18 | 18 | 40.5 s | 36.1–48.1 s |
+| hosting panel login | 22 | 22 | 43.4 s | 38.1–48.1 s |
+| **total** | **40** | **40 (100%)** | **42.1 s** | **36.1–48.1 s** |
 
-60 challenge pages across those 30 runs, **every one accepted on the first answer**: 0 rejections, 0 skips, 0 re-questions. Both families are two-page challenges, hence twice as many pages as runs.
+80 challenge pages across those 40 runs, **every one accepted on the first answer**: 0 rejections, 0 skips, 0 re-questions. Both families are two-page challenges, hence twice as many pages as runs. Raw logs live in [`data/runs/`](data/runs).
 
 The counting one is the interesting case: “Click the animals in the quantities shown in the checklist” asks for a concrete quantity (“2 cats, 1 dog”), so the answer is not a fixed object set and no lookup table can produce it.
 
@@ -132,6 +132,7 @@ references/          widget anatomy, instructions, prompt design, WSL pitfalls
 SKILL.md             agent skill (Codex / Claude Code)
 data/examples/       real challenge frames
 docs/results.md      all measurements: runs, pages, families, what is untested
+data/runs/           raw JSONL logs of every run
 ```
 
 ## License

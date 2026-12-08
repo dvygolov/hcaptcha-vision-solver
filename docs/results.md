@@ -8,9 +8,9 @@ profile, one residential IP, `gemini-3.5-flash`, default options
 
 | target | sitekey | runs | solved | success | mean | min–max |
 | --- | --- | --- | --- | --- | --- | --- |
-| hCaptcha demo page | `a5f74b19-…` | 8 | 8 | 100% | 41.3 s | 36.9–47.0 s |
-| hosting panel login | `26b661f7-…` | 22 | 22 | 100% | 43.0 s | 38.1–48.1 s |
-| **total** | | **30** | **30** | **100%** | **42.8 s** | **36.1–48.1 s** |
+| hCaptcha demo page | `a5f74b19-…` | 18 | 18 | 100% | 40.5 s | 36.1–48.1 s |
+| hosting panel login | `26b661f7-…` | 22 | 22 | 100% | 43.4 s | 38.1–48.1 s |
+| **total** | | **40** | **40** | **100%** | **42.1 s** | **36.1–48.1 s** |
 
 Each run starts in a **fresh browser context**. Without that, a solved widget
 re-issues its token on reload and the runner reports a fake 100% in a few
@@ -18,15 +18,15 @@ seconds — which is exactly what the first measurement attempt did.
 
 ## Challenge pages
 
-60 challenge pages were answered in those 30 runs.
+80 challenge pages were answered in those 40 runs.
 
 | instruction served | pages | accepted | rejected | skipped |
 | --- | --- | --- | --- | --- |
-| Click the animals in the quantities shown in the checklist | 32 | 32 | 0 | 0 |
-| Click on the instruments you hit with hands or sticks | 28 | 28 | 0 | 0 |
+| Click the animals in the quantities shown in the checklist | 50 | 50 | 0 | 0 |
+| Click on the instruments you hit with hands or sticks | 30 | 30 | 0 | 0 |
 
 Every page was accepted on the first answer — no retry, no re-plan, no skip.
-Both families are 2-page challenges, which is why 30 runs produce 60 pages.
+Both families are 2-page challenges, which is why 40 runs produce 80 pages.
 
 The counting family is the interesting one: the instruction asks for a *quantity*
 per animal ("2 cats, 1 dog"), so the answer is not a fixed set of objects and a
@@ -35,7 +35,7 @@ lookup table cannot produce it.
 ## Families seen during the session
 
 The pool is bound to the widget session and rotates only after a successful
-solve, so a batch of 30 runs mostly re-serves the same recent phrasing.
+solve, so 40 runs produced only two distinct sentences.
 
 | family | instruction | seen |
 | --- | --- | --- |

@@ -123,12 +123,12 @@ options, every run in a **fresh browser context**:
 
 | target | runs | solved | mean | min–max |
 | --- | --- | --- | --- | --- |
-| hCaptcha demo page | 8 | 8 | 41.3 s | 36.9–47.0 s |
-| hosting panel login | 22 | 22 | 43.0 s | 38.1–48.1 s |
-| **total** | **30** | **30 (100%)** | **42.8 s** | **36.1–48.1 s** |
+| hCaptcha demo page | 18 | 18 | 40.5 s | 36.1–48.1 s |
+| hosting panel login | 22 | 22 | 43.4 s | 38.1–48.1 s |
+| **total** | **40** | **40 (100%)** | **42.1 s** | **36.1–48.1 s** |
 
-60 challenge pages, every one accepted on the first answer (0 rejected, 0
-skipped, 0 re-planned). Families met: plural action ("instruments you hit with
+80 challenge pages, every one accepted on the first answer (0 rejected, 0
+skipped, 0 re-planned). Raw logs: `data/runs/`. Families met: plural action ("instruments you hit with
 hands or sticks"), counting ("animals in the quantities shown in the
 checklist"), single object select ("item related to sports and games"),
 geometric ("all cells where two lines overlap"), object class ("animals you can
