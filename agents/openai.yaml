@@ -1,4 +1,4 @@
 interface:
   display_name: "hCaptcha Vision Solver"
-  short_description: "Решение точечных hCaptcha моделью зрения в живом браузере"
-  default_prompt: "Используй $hcaptcha-vision-solver, чтобы пройти hCaptcha с выбором объектов или подсчётом, когда токен-сервис отдаёт ERROR_CAPTCHA_UNSOLVABLE."
+  short_description: "Solve hCaptcha point, count and drag challenges with a vision model in a live browser"
+  default_prompt: "Use $hcaptcha-vision-solver to pass an hCaptcha widget with object selection, counting or drag when token services return ERROR_CAPTCHA_UNSOLVABLE."

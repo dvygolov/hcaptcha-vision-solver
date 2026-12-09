@@ -27,8 +27,7 @@
     "scripts",
     "references",
     "SKILL.md",
-    "README.md",
-    "README.en.md"
+    "README.md"
   ],
   "engines": {
     "node": ">=18"

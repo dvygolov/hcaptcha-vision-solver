@@ -1,192 +1,111 @@
-# hCaptcha Vision Solver
+```
+                      hcaptcha-vision-solver
+    _            __     __  _ _             __          __  _
+   | |           \ \   / / | | |            \ \        / / | |
+   | |__  _   _   \ \_/ /__| | | _____      _\ \  /\  / /__| |__
+   | '_ \| | | |   \   / _ \ | |/ _ \ \ /\ / /\ \/  \/ / _ \ '_ \
+   | |_) | |_| |    | |  __/ | | (_) \ V  V /  \  /\  /  __/ |_) |
+   |_.__/ \__, |    |_|\___|_|_|\___/ \_/\_/    \/  \/ \___|_.__/
+           __/ |
+          |___/             https://yellowweb.top
 
-Решатель hCaptcha, который не подбирает ответы по базе, а **читает инструкцию челленджа и смотрит на картинку** — как человек. Работает в вашем же браузере через CDP, поэтому токен выдаётся тому отпечатку, который потом и отправит форму.
-
-```text
-iframe[frame=challenge] ──▶ инструкция + скриншот ──▶ vision-модель ──▶ план кликов ──▶ мышь ──▶ токен P1_…
+If you like this script, PLEASE DONATE!
 ```
 
-## Зачем это, если есть сервисы
+[Support this project](https://yellowweb.top/donate)
 
-Токен-сервисы (Anti-Captcha, AZcaptcha, YesCaptcha и остальные) продают hCaptcha как «отправь sitekey — получи токен». Это перестаёт работать, когда hCaptcha выдаёт **новое поколение** челленджей: точечный выбор объектов («кликните по предметам, которыми бьют руками или палочками») и подсчёт («кликните животных в количестве, указанном в чек-листе»). У них нет ни API, ни обучения под такие задачи.
+# hCaptcha Vision Solver
 
-Проверено на живом сайте с реальным sitekey: три прогона AZcaptcha → `ERROR_CAPTCHA_UNSOLVABLE` за 32–42 с, без списания денег. Этот решатель на том же сайте даёт токен за 35–47 секунд.
+Solves the hCaptcha challenges that token services (AZcaptcha, 2captcha, Anti-Captcha) cannot: **point selection**, **counting** and **drag**. A vision model reads the instruction, looks at the picture, and the solver clicks in your own browser.
 
-## Измерено
+```
+Click the animals in the quantities shown in the checklist   ✓
+Drag the pipe into place to complete the rabbit's path       ✓
+Click on the instruments you hit with hands or sticks        ✓
+Select the item related to sports and games                  ✓
+Click on all cells where two lines overlap                   ✓
+```
 
-| полигон | прогонов | решено | среднее | мин–макс |
-| --- | --- | --- | --- | --- |
-| демо-страница hCaptcha | 18 | 18 | 40.5 с | 36.1–48.1 с |
-| логин-панель хостинга | 22 | 22 | 43.4 с | 38.1–48.1 с |
-| **итого** | **40** | **40 (100%)** | **42.1 с** | **36.1–48.1 с** |
+Any language the widget serves (EN, RU, ES tested). 71 live runs, raw logs in [`data/runs/`](data/runs/).
 
-80 страниц челленджа за эти 40 прогонов, **все приняты с первой попытки**: 0 отказов, 0 пропусков, 0 переспрашиваний модели. Оба семейства — двухстраничные, поэтому страниц вдвое больше прогонов. Сырые логи — в [`data/runs/`](data/runs).
+## How it works
 
-Самое интересное — подсчёт: «Click the animals in the quantities shown in the checklist» просит конкретное количество («2 кошки, 1 собака»), то есть ответ не является фиксированным набором объектов, и таблицей такое не решается.
+1. Attaches to your browser over CDP / Playwright.
+2. Clicks the hCaptcha checkbox and waits for the challenge.
+3. Screenshots the challenge frame and sends it with the instruction text to a vision model (Gemini).
+4. Clicks, drags or skips as the model decides, then submits.
+5. Repeats page by page until the page holds a token in `h-captcha-response`. Every attempt goes to a JSONL log.
 
-Каждый прогон стартует в **свежем контексте браузера**. Без этого уже решённый виджет на перезагрузке просто выдаёт новый токен, и раннер показывает фальшивые 100% за пару секунд — именно так и получилась первая, ничего не значащая серия.
+The token is issued to the browser that will submit the form, so the fingerprint matches.
 
-Подробности и сравнение с токен-сервисом на том же sitekey — в [`docs/results.md`](docs/results.md).
+## Install
 
-### Через прокси: другой пул задач
-
-Прямой IP отдаёт всего две формулировки. Меняется выходной IP — меняется и пул. Через прокси-профили (US / FR / MD / медленный RU) пришли задачи, которых раньше не было:
-
-| семейство | пример |
-| --- | --- |
-| drag для кролика | `Drag the pipe into place to complete the rabbit's path` / `Перетащите трубу, чтобы кролик добрался до другой стороны` |
-| drag для ракеты | `Please drag the spaceship to the star` |
-| смысловой вопрос | `Which animal is typically raised on a farm? Click it` |
-| смысловой набор | `Find all the items powered by electricity` |
-| похожесть движения | `Select all animals that move like the example` |
-
-**Drag подтверждён живьём**: труба и ракета были приняты после `mouse.down → 18 шагов → mouse.up` на нескольких страницах подряд.
-
-Инструкция приходит на языке сессии виджета (`en-US`, `ru-RU`, `es-ES`), солвер передаёт её как есть — модель отвечает на том же языке.
-
-Что важно про прокси: из 31 прогона 8 не дошли до челленджа вообще (прокси отказал в соединении или виджет не успел загрузиться). Там, где виджет появился, 22 из 23 решены. То есть на медленных прокси страдает надёжность доставки, а не качество ответов; после фикса «дождаться виджета и перезагрузить страницу, если его нет» такие прогоны восстанавливаются.
-
-Честные оговорки:
-
-- замеры сделаны на двух публичных sitekey (демо hCaptcha и панель хостинга), по одному профилю браузера и одному IP;
-- «страница принята» определяется по переходу виджета на следующую страницу и по появлению токена, а не по успешному логину на сайте;
-- drag-ветка проверена живьём через прокси (труба и ракета, несколько страниц подряд).
-
-## Быстрый старт
+Requirements: Node 18+, `playwright-core`, `GEMINI_API_KEY`, and a browser with an open CDP endpoint.
 
 ```bash
 git clone https://github.com/dvygolov/hcaptcha-vision-solver
 cd hcaptcha-vision-solver
-export GEMINI_API_KEY=…            # или GOOGLE_API_KEY
+export GEMINI_API_KEY=...
 ```
 
-Нужен браузер, запущенный с открытым CDP-портом. Например, любой Chromium/Chrome:
+As an agent skill (anything that reads `SKILL.md`: Claude Code, Codex, Pi/BB):
+
+```bash
+git clone https://github.com/dvygolov/hcaptcha-vision-solver ~/.claude/skills/hcaptcha-vision-solver
+```
+
+## Use
+
+Start a browser with CDP and take its `webSocketDebuggerUrl`:
 
 ```bash
 chrome --remote-debugging-port=9222
-curl -s http://127.0.0.1:9222/json/version | grep webSocketDebuggerUrl
+curl -s http://127.0.0.1:9222/json/version
 ```
 
-Дальше один прогон:
+Solve the widget on a page (exit code `0` = token issued):
 
 ```bash
-node scripts/solve.js \
-  --ws "ws://127.0.0.1:9222/devtools/browser/<id>" \
-  --url "https://site.tld/login" \
-  --log runs.jsonl --shots shots/
+node scripts/solve.js --ws ws://127.0.0.1:9222/devtools/browser/<id> \
+  --url https://site.tld/login --log runs.jsonl
 ```
 
-Батч (каждый прогон в свежем контексте, чтобы не мерить уже выданный токен):
+Batch of N runs, each in a fresh context, then a summary:
 
 ```bash
-node scripts/run.js --ws "…" --url "https://site.tld/login" --runs 10 --log runs.jsonl
+node scripts/run.js --ws ... --url https://site.tld/ --runs 10 --log runs.jsonl
 node scripts/report.js runs.jsonl
 ```
 
-### Только план по картинке (без браузера)
+Plan only, from a screenshot, without a browser:
 
 ```bash
 node scripts/solve.js --image shot.png --instruction "Select the item related to sports and games"
 ```
 
-```json
-{
-  "objects": [{ "label": "tennis racket", "center": [505, 470] }],
-  "action": "click",
-  "points": [[505, 470]],
-  "none_match": false,
-  "confidence": 0.98
-}
-```
+## Options
 
-## Установка в агент
-
-Репозиторий — это готовый скилл: `SKILL.md` с front-matter (`name`, `description`), который читают Claude Code, Codex, Pi/BB и любой агент с поддержкой Agent Skills. Достаточно положить каталог туда, где агент ищет скиллы:
-
-```bash
-git clone https://github.com/dvygolov/hcaptcha-vision-solver ~/.claude/skills/hcaptcha-vision-solver   # Claude Code
-git clone https://github.com/dvygolov/hcaptcha-vision-solver ~/.codex/skills/hcaptcha-vision-solver    # Codex
-git clone https://github.com/dvygolov/hcaptcha-vision-solver ~/.pi/agent/skills/user/hcaptcha-vision-solver  # Pi / BB
-```
-
-Для OpenAI-совместимых интерфейсов есть `agents/openai.yaml` (display name, короткое описание, дефолтный промпт).
-
-Агенту не нужен ни API-ключ сервиса, ни аккаунт: только Node ≥ 18, `playwright-core`, `GEMINI_API_KEY` и запущенный браузер с открытым портом. Проверка, что скилл рабочий:
-
-```bash
-node scripts/solve.js --image data/examples/sports-item-racket.png \
-  --instruction "Select the item related to sports and games"
-```
-
-Должен вернуться JSON-план с кликом по ракетке. Если вернулся — дальше агент справится сам по `SKILL.md`.
-
-## Совместимость с браузерами
-
-Солвер говорит по CDP/Playwright-протоколу, поэтому работает не с «любым браузером», а с любым, который умеет отдать такой endpoint:
-
-| браузер | как получить `--ws` | статус |
+| option | default | |
 | --- | --- | --- |
-| Chrome / Edge / Brave / Chromium | запустить с `--remote-debugging-port=9222`, взять `webSocketDebuggerUrl` из `http://127.0.0.1:9222/json/version` | работает |
-| Playwright-сервер | `npx playwright launch-server --browser chromium` → `ws://…` из вывода | работает |
-| YellowFox (Camoufox) | `YellowFox.Cli.exe profile start --id <id>` → поле `endpoint` | работает, на нём сделаны все замеры |
-| Firefox напрямую (`--remote-debugging-port`) | только WebDriver BiDi | **не поддерживается** |
-| Safari / WebKit | своего протокола для внешнего клиента нет | **не поддерживается** |
+| `--ws` | — | CDP websocket of the browser |
+| `--url` | first tab | page with the widget |
+| `--model` | `gemini-3.5-flash` | vision model |
+| `--attempts` | 5 | widget sessions per run |
+| `--rounds` | 4 | challenge pages per session |
+| `--retry-per-challenge` | 2 | answers per page |
+| `--log` / `--shots` | — | JSONL log / screenshot directory |
+| `--image` / `--instruction` | — | plan-only mode, no browser |
+| `--dry-run` | — | plan, never click |
+| `--playwright` | `playwright-core` | path to the module |
 
-Практический вывод: для реальной задачи берите тот браузер, в котором потом будете отправлять форму. Антидетект-браузеры (Camoufox, Dolphin и подобные) подходят, если у них есть Playwright/CDP endpoint — у YellowFox он есть.
+## Browsers
 
-## Как это работает
-
-| шаг | что происходит |
+| works | does not |
 | --- | --- |
-| 1 | если виджета нет — клик по `#checkbox` в `iframe[frame=checkbox]` |
-| 2 | ожидание `iframe[frame=challenge]`, чтение текста инструкции и `page N of M` |
-| 3 | скриншот iframe целиком + прогрев фоновых картинок челленджа |
-| 4 | запрос к vision-модели: объекты с центрами, что кликать, нужен ли drag/skip |
-| 5 | координаты модели нормированы `0..1000` → пересчёт в `box.x + nx/1000*box.width` |
-| 6 | клики мышью, затем `Skip`/`Next`/`Verify` |
-| 7 | приёмка: появился токен → решено; хеш кадра изменился → следующая страница; тот же → отказ и повтор с подсказкой |
+| Chrome, Edge, Brave, Chromium (`--remote-debugging-port`) | Firefox via `--remote-debugging-port` (BiDi only) |
+| Playwright server (`npx playwright launch-server --browser chromium`) | Safari |
+| Anti-detect browsers with a Playwright endpoint (YellowFox verified) | |
 
-Ключевые детали, без которых это не работает, — в [`references/`](references): анатомия виджета, наблюдаемые формулировки, дизайн промпта, грабли WSL→Windows.
+## License
 
-## Опции
-
-| опция | по умолчанию | смысл |
-| --- | --- | --- |
-| `--ws` | — | CDP websocket браузера |
-| `--url` | первая вкладка | какой страницей работать |
-| `--image` | — | режим «только план по файлу» |
-| `--instruction` | — | инструкция для режима `--image` |
-| `--model` | `gemini-3.5-flash` | vision-модель |
-| `--attempts` | 5 | перезапусков виджета при неудаче |
-| `--rounds` | 4 | страниц челленджа за одну попытку |
-| `--retry-per-challenge` | 2 | повторов на одной странице |
-| `--log` | — | JSONL, по строке на попытку |
-| `--shots` | — | папка скриншотов |
-| `--dry-run` | выкл | только читать и планировать, не кликать |
-| `--playwright` | `playwright-core` | путь к playwright-core |
-
-## Ограничения
-
-- **Модель рассуждает по картинке, а не знает ответ.** Слабое место — наборы, где совпадения нет: иногда модель натягивает подходящий по смыслу объект. Виджет в этом случае даёт реролл, штрафа нет.
-- **Инструкция прибита к сессии виджета.** Перезагрузки вкладки показывают ту же фразу; новая формулировка приходит после успешного решения или в новом контексте. Поэтому батч-раннер и создаёт новый контекст на прогон.
-- **Тот же браузер, что потом отправит форму.** Токен привязан к отпечатку; переносить его между браузерами бессмысленно.
-- **Стоимость** — вызовы vision-модели, не человеко-часы: один челлендж ≈ 2–4 запроса к `gemini-3.5-flash`.
-
-## Файлы
-
-```text
-scripts/solve.js     солвер: attach, чтение инструкции, модель, клики, лог
-scripts/run.js       батч-раннер: N прогонов, каждый в свежем контексте
-scripts/report.js    сводка по JSONL: успех, время, разбивка по инструкциям
-scripts/lib.js       чистая арифметика сетки 0..1000 и разбор плана модели
-scripts/*.sh         обёртки WSL → Windows node (см. references/wsl-windows.md)
-tests/lib.test.js    юнит-тесты (node --test)
-references/          анатомия виджета, формулировки, промпт, WSL-грабли
-SKILL.md             скилл для агента (Codex / Claude Code)
-data/examples/       реальные кадры челленджей
-docs/results.md      все замеры: прогоны, страницы, семейства, что не проверено
-```
-
-## Лицензия
-
-MIT. Используйте на своих сайтах и в своих задачах; обход чужих защит — на ваш риск и по вашим договорённостям с владельцем сервиса.
+MIT
