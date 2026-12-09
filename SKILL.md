@@ -27,6 +27,23 @@ is written to a JSONL log, so the solve rate is measured, not assumed.
    returns pixels. Rejections are expected — the solver retries per challenge
    (default 2 tries) and per attempt (default 5 attempts).
 
+## Requirements
+
+- Node >= 18 and `playwright-core` (peer dependency, no other packages).
+- `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) in the environment.
+- A browser that exposes CDP or a Playwright endpoint: Chrome/Edge/Brave with
+  `--remote-debugging-port`, `npx playwright launch-server --browser chromium`,
+  or an anti-detect browser with such an endpoint (YellowFox verified).
+  A plain Firefox started with `--remote-debugging-port` does **not** work — it
+  only speaks WebDriver BiDi, which this solver does not implement.
+
+Sanity check that the install works, without a browser:
+
+```bash
+node scripts/solve.js --image data/examples/sports-item-racket.png \
+  --instruction "Select the item related to sports and games"
+```
+
 ## Quick start
 
 ```bash
