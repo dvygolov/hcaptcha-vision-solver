@@ -27,7 +27,22 @@ function summarize(file) {
   }).filter(Boolean);
 
   const attempts = rows.filter((r) => r.attempt);
-  const summary = { file, attempts: attempts.length, solved: 0, durations: [], by_instruction: {} };
+  // One `run` (batch mode) can contain several widget sessions; count solved
+  // runs separately from solved sessions, otherwise retries inflate the total.
+  const runs = new Map();
+  for (const r of attempts) {
+    const key = r.run === undefined ? `solo:${attempts.indexOf(r)}` : `run:${r.run}`;
+    runs.set(key, (runs.get(key) || false) || Boolean(r.solved));
+  }
+  const summary = {
+    file,
+    sessions: attempts.length,
+    runs: runs.size,
+    runs_solved: [...runs.values()].filter(Boolean).length,
+    solved: 0,
+    durations: [],
+    by_instruction: {},
+  };
 
   for (const row of attempts) {
     if (row.solved) { summary.solved += 1; summary.durations.push(row.duration_ms); }
@@ -50,17 +65,19 @@ function summarize(file) {
   summary.avg_solve_ms = d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : null;
   summary.min_ms = d.length ? Math.min(...d) : null;
   summary.max_ms = d.length ? Math.max(...d) : null;
-  summary.success_rate = attempts.length ? Number((summary.solved / attempts.length).toFixed(3)) : null;
+  summary.success_rate = summary.runs ? Number((summary.runs_solved / summary.runs).toFixed(3)) : null;
   delete summary.durations;
   return summary;
 }
 
 const summaries = files.map(summarize);
-const total = { attempts: 0, solved: 0, avg_solve_ms: null, by_instruction: {} };
+const total = { sessions: 0, runs: 0, runs_solved: 0, solved: 0, avg_solve_ms: null, by_instruction: {} };
 let dsum = 0;
 let dn = 0;
 for (const s of summaries) {
-  total.attempts += s.attempts;
+  total.sessions += s.sessions;
+  total.runs += s.runs;
+  total.runs_solved += s.runs_solved;
   total.solved += s.solved;
   if (s.avg_solve_ms !== null) { dsum += s.avg_solve_ms * s.solved; dn += s.solved; }
   for (const [k, b] of Object.entries(s.by_instruction)) {
@@ -68,7 +85,7 @@ for (const s of summaries) {
     for (const key of Object.keys(t)) t[key] += b[key];
   }
 }
-total.success_rate = total.attempts ? Number((total.solved / total.attempts).toFixed(3)) : null;
+total.success_rate = total.runs ? Number((total.runs_solved / total.runs).toFixed(3)) : null;
 if (dn) total.avg_solve_ms = Math.round(dsum / dn);
 
 if (asJson) {
@@ -79,7 +96,8 @@ if (asJson) {
 const pct = (n, of) => `${Math.round((n / of) * 100)}%`;
 const line = (name, s) => {
   const avg = s.avg_solve_ms ? `${(s.avg_solve_ms / 1000).toFixed(1)}s` : '-';
-  console.log(`${name}: ${s.solved}/${s.attempts} solved (${pct(s.solved, s.attempts || 1)}), avg ${avg}`);
+  const sessions = s.sessions === s.runs ? '' : `, ${s.solved}/${s.sessions} sessions`;
+  console.log(`${name}: ${s.runs_solved}/${s.runs} runs solved (${pct(s.runs_solved, s.runs || 1)})${sessions}, avg ${avg}`);
 };
 for (const s of summaries) line(s.file, s);
 if (summaries.length > 1) line('TOTAL', total);
