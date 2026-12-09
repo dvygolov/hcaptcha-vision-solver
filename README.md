@@ -28,11 +28,29 @@ iframe[frame=challenge] ──▶ инструкция + скриншот ──
 
 Подробности и сравнение с токен-сервисом на том же sitekey — в [`docs/results.md`](docs/results.md).
 
+### Через прокси: другой пул задач
+
+Прямой IP отдаёт всего две формулировки. Меняется выходной IP — меняется и пул. Через прокси-профили (US / FR / MD / медленный RU) пришли задачи, которых раньше не было:
+
+| семейство | пример |
+| --- | --- |
+| drag для кролика | `Drag the pipe into place to complete the rabbit's path` / `Перетащите трубу, чтобы кролик добрался до другой стороны` |
+| drag для ракеты | `Please drag the spaceship to the star` |
+| смысловой вопрос | `Which animal is typically raised on a farm? Click it` |
+| смысловой набор | `Find all the items powered by electricity` |
+| похожесть движения | `Select all animals that move like the example` |
+
+**Drag подтверждён живьём**: труба и ракета были приняты после `mouse.down → 18 шагов → mouse.up` на нескольких страницах подряд.
+
+Инструкция приходит на языке сессии виджета (`en-US`, `ru-RU`, `es-ES`), солвер передаёт её как есть — модель отвечает на том же языке.
+
+Что важно про прокси: из 31 прогона 8 не дошли до челленджа вообще (прокси отказал в соединении или виджет не успел загрузиться). Там, где виджет появился, 22 из 23 решены. То есть на медленных прокси страдает надёжность доставки, а не качество ответов; после фикса «дождаться виджета и перезагрузить страницу, если его нет» такие прогоны восстанавливаются.
+
 Честные оговорки:
 
 - замеры сделаны на двух публичных sitekey (демо hCaptcha и панель хостинга), по одному профилю браузера и одному IP;
 - «страница принята» определяется по переходу виджета на следующую страницу и по появлению токена, а не по успешному логину на сайте;
-- drag-ветка реализована, но живого drag-челленджа за это время не выпало — считайте её непроверенной.
+- drag-ветка проверена живьём через прокси (труба и ракета, несколько страниц подряд).
 
 ## Быстрый старт
 
@@ -80,6 +98,41 @@ node scripts/solve.js --image shot.png --instruction "Select the item related to
   "confidence": 0.98
 }
 ```
+
+## Установка в агент
+
+Репозиторий — это готовый скилл: `SKILL.md` с front-matter (`name`, `description`), который читают Claude Code, Codex, Pi/BB и любой агент с поддержкой Agent Skills. Достаточно положить каталог туда, где агент ищет скиллы:
+
+```bash
+git clone https://github.com/dvygolov/hcaptcha-vision-solver ~/.claude/skills/hcaptcha-vision-solver   # Claude Code
+git clone https://github.com/dvygolov/hcaptcha-vision-solver ~/.codex/skills/hcaptcha-vision-solver    # Codex
+git clone https://github.com/dvygolov/hcaptcha-vision-solver ~/.pi/agent/skills/user/hcaptcha-vision-solver  # Pi / BB
+```
+
+Для OpenAI-совместимых интерфейсов есть `agents/openai.yaml` (display name, короткое описание, дефолтный промпт).
+
+Агенту не нужен ни API-ключ сервиса, ни аккаунт: только Node ≥ 18, `playwright-core`, `GEMINI_API_KEY` и запущенный браузер с открытым портом. Проверка, что скилл рабочий:
+
+```bash
+node scripts/solve.js --image data/examples/sports-item-racket.png \
+  --instruction "Select the item related to sports and games"
+```
+
+Должен вернуться JSON-план с кликом по ракетке. Если вернулся — дальше агент справится сам по `SKILL.md`.
+
+## Совместимость с браузерами
+
+Солвер говорит по CDP/Playwright-протоколу, поэтому работает не с «любым браузером», а с любым, который умеет отдать такой endpoint:
+
+| браузер | как получить `--ws` | статус |
+| --- | --- | --- |
+| Chrome / Edge / Brave / Chromium | запустить с `--remote-debugging-port=9222`, взять `webSocketDebuggerUrl` из `http://127.0.0.1:9222/json/version` | работает |
+| Playwright-сервер | `npx playwright launch-server --browser chromium` → `ws://…` из вывода | работает |
+| YellowFox (Camoufox) | `YellowFox.Cli.exe profile start --id <id>` → поле `endpoint` | работает, на нём сделаны все замеры |
+| Firefox напрямую (`--remote-debugging-port`) | только WebDriver BiDi | **не поддерживается** |
+| Safari / WebKit | своего протокола для внешнего клиента нет | **не поддерживается** |
+
+Практический вывод: для реальной задачи берите тот браузер, в котором потом будете отправлять форму. Антидетект-браузеры (Camoufox, Dolphin и подобные) подходят, если у них есть Playwright/CDP endpoint — у YellowFox он есть.
 
 ## Как это работает
 

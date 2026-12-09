@@ -240,9 +240,17 @@ async function waitForChallengeImages(page, attempts = 3) {
 
 async function challengeShot(page, file) {
   const el = page.locator(CHALLENGE_SEL);
-  const buf = file
-    ? await el.screenshot({ path: file }).catch(async () => el.screenshot())
-    : await el.screenshot();
+  const grab = () => (file ? el.screenshot({ path: file, timeout: 20000 }) : el.screenshot({ timeout: 20000 }));
+  let buf;
+  try {
+    buf = await grab();
+  } catch {
+    // A slow or dead proxy makes the frame unreachable for a moment; one retry
+    // is enough to tell "hiccup" from "this challenge is not paintining at all".
+    await page.waitForTimeout(1500);
+    buf = await grab().catch(() => null);
+  }
+  if (!buf) return null;
   return { buf, hash: sha(buf) };
 }
 
@@ -330,6 +338,10 @@ async function solveRound(page, round, o) {
       : null;
     const images = await waitForChallengeImages(page);
     const shot = await challengeShot(page, shotFile);
+    if (!shot) {
+      tryRow.note = 'frame screenshot failed';
+      continue;
+    }
     before = shot.hash;
 
     const tryRow = { try: tryNo, shot: shotFile ? path.basename(shotFile) : null, image_hash: shot.hash, images };
@@ -353,7 +365,7 @@ async function solveRound(page, round, o) {
       // Take a second look before accepting that verdict.
       await page.waitForTimeout(1800);
       const again = await challengeShot(page);
-      if (again.hash !== shot.hash) {
+      if (again && again.hash !== shot.hash) {
         tryRow.note = 'frame changed while planning, replanned';
         tryRow.action = plan.action = 'click';
         try { plan = await askVision(model, again.buf, state.instruction, tried); } catch { /* keep skip */ }
@@ -391,7 +403,9 @@ async function solveRound(page, round, o) {
     tryRow.after_text = after.text;
     tryRow.after_button = after.button;
     if (afterShot.hash !== before) {
-      tryRow.result = 'advanced';
+      // After a Skip hCaptcha serves a *different* challenge, not the next page;
+      // both change the frame, but the log has to say which one happened.
+      tryRow.result = plan.action === 'skip' ? 'rerolled' : 'advanced';
       roundRow.instruction_after = after.instruction;
       return { status: 'advanced', row: roundRow, state: after };
     }
@@ -414,9 +428,26 @@ async function imageMode() {
 }
 
 /**
- * Solve the widget on one page. Reusable from batch runners: pass a page from
- * any context and a callback for finished rows.
+ * Get from "widget on screen" to "challenge visible".
+ *
+ * Over a slow proxy the checkbox iframe does not exist yet when the page is
+ * ready, and a single click attempt then fails while the widget pops up seconds
+ * later. So: click what is there, wait, retry a few times instead of burning an
+ * attempt. Some widgets also skip the checkbox entirely and open the challenge
+ * by themselves.
  */
+async function openChallenge(page, row) {
+  for (let i = 0; i < 3; i += 1) {
+    if (await page.locator(CHALLENGE_SEL).isVisible().catch(() => false)) return true;
+    await page.frameLocator(CHECKBOX_SEL).locator('#checkbox')
+      .click({ timeout: 6000 })
+      .catch((e) => { if (row) row.checkbox_error = e.message.split('\n')[0]; });
+    if (await waitFor(page, () => page.locator(CHALLENGE_SEL).isVisible().catch(() => false), 10000)) return true;
+    if (await readToken(page)) return false;
+  }
+  return false;
+}
+
 async function solvePage(page, o) {
   const log = (row) => { if (o.onRow) o.onRow(row); };
   const base = { ts: nowIso(), site: page.url(), model: o.model };
@@ -430,38 +461,47 @@ async function solvePage(page, o) {
   for (let attempt = 1; attempt <= o.attempts; attempt += 1) {
     const started = Date.now();
     const row = { ...base, attempt, rounds: [] };
+    try {
 
-    if (!(await page.locator(CHALLENGE_SEL).isVisible().catch(() => false))) {
-      await page.frameLocator(CHECKBOX_SEL).locator('#checkbox')
-        .click({ timeout: 12000 }).catch((e) => { row.checkbox_error = e.message.split('\n')[0]; });
-    }
-    const appeared = await waitFor(page, () => page.locator(CHALLENGE_SEL).isVisible().catch(() => false), 9000);
-    if (!appeared) {
-      const token = await readToken(page);
-      row.solved = Boolean(token);
-      row.token_length = token.length;
-      row.note = token ? 'widget passed without a challenge' : 'challenge did not appear';
+      const appeared = await openChallenge(page, row);
+      if (!appeared) {
+        const token = await readToken(page);
+        row.solved = Boolean(token);
+        row.token_length = token.length;
+        row.note = token ? 'widget passed without a challenge' : 'challenge did not appear';
+        row.duration_ms = Date.now() - started;
+        log(row);
+        if (token) return row;
+        // A widget that never materialises is usually a stalled load, not a
+        // refusal: reload and let the next attempt start from a clean page.
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+        await page.waitForTimeout(2500);
+        continue;
+      }
+
+      let solved = false;
+      for (let round = 1; round <= o.rounds; round += 1) {
+        const { status, row: roundRow } = await solveRound(page, round, { ...o, attempt, model: o.model });
+        row.rounds.push(roundRow);
+        if (status === 'solved') { solved = true; row.token_length = roundRow.token_length; break; }
+        if (status === 'gone') { solved = Boolean(await readToken(page)); break; }
+        if (status === 'stuck') break;
+        // "advanced" — the widget moved on to the next page of the challenge
+      }
+
+      row.solved = solved;
       row.duration_ms = Date.now() - started;
       log(row);
-      if (token) return row;
-      continue;
+      if (solved) return row;
+      await page.waitForTimeout(1200);
+    } catch (e) {
+      // A flaky proxy must cost one widget session, not the whole run.
+      row.solved = false;
+      row.note = `attempt error: ${e.message.split('\n')[0]}`;
+      row.duration_ms = Date.now() - started;
+      log(row);
+      await page.waitForTimeout(1500);
     }
-
-    let solved = false;
-    for (let round = 1; round <= o.rounds; round += 1) {
-      const { status, row: roundRow } = await solveRound(page, round, { ...o, attempt, model: o.model });
-      row.rounds.push(roundRow);
-      if (status === 'solved') { solved = true; row.token_length = roundRow.token_length; break; }
-      if (status === 'gone') { solved = Boolean(await readToken(page)); break; }
-      if (status === 'stuck') break;
-      // "advanced" — the widget moved on to the next page of the challenge
-    }
-
-    row.solved = solved;
-    row.duration_ms = Date.now() - started;
-    log(row);
-    if (solved) return row;
-    await page.waitForTimeout(1200);
   }
 
   const row = { ...base, attempt: o.attempts, solved: false, note: 'attempts exhausted' };

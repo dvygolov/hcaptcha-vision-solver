@@ -30,6 +30,24 @@ several objects, every intersection of lines, or a drag.
   datacenter IP mostly gets harder geometric sets, a residential one gets the
   cartoon-object sets.
 
+## Localized wordings (same families, other languages)
+
+hCaptcha speaks the language the widget session is bound to: the text follows
+`navigator.language` / the exit IP. The solver passes the raw sentence to the
+model, so nothing needs translating — but the prompt must not assume English.
+
+| family | EN | RU | ES |
+| --- | --- | --- | --- |
+| drag | `Drag the pipe into place to complete the rabbit's path` | `Перетащите трубу, чтобы кролик добрался до другой стороны` | `Arrastra el tubo a su lugar para completar el camino del conejo` |
+| geometric | `Click on all cells where two lines overlap` | `Нажмите на все ячейки, где пересекаются две линии` | `Haga clic en todas las celdas donde se crucen dos líneas` |
+| semantic question | `Which animal is usually raised on a farm? Click on it` | `Какое животное обычно разводят на ферме? Нажмите на него` | `¿Qué animal se cría normalmente en una granja? Haz clic en él` |
+| object set | `Find all the items powered by electricity` | — | — |
+| object select | `Select the item related to sports and games` | `Выберите предмет, связанный со спортом и играми` | `Seleccione el elemento relacionado con deportes y juegos` |
+
+Vocabulary matters here: a Russian prompt says «перетащите» и «нажмите», a
+Spanish one says «arrastra» and «haz clic». The model copes because the prompt
+only asks *what to do to which object*, not what language to use.
+
 ## Families these wordings belong to
 
 | family | what the widget shows | interaction |

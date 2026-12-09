@@ -45,6 +45,46 @@ solve, so 40 runs produced only two distinct sentences.
 | geometric | Click on all cells where two lines overlap | earlier runs |
 | object class | Identify animals that can be found at home as pets | earlier runs |
 
+## Geo / proxy series
+
+Same solver, same demo page, but each batch went through a different proxied
+browser profile (YellowFox + SOCKS5: US, FR, MD, plus a slow RU one):
+
+| group | runs | solved | widget never loaded | solved where the widget loaded | mean |
+| --- | --- | --- | --- | --- | --- |
+| direct residential IP | 46 | 46 (100%) | 0 | 46/46 | 42.1 s |
+| proxied US / FR / MD / RU | 31 | 22 (71%) | 8 | 22/23 (96%) | 111.4 s |
+
+Read the second row carefully: **all 8 lost runs never reached a challenge** —
+the proxy stalled, refused the connection, or the widget iframe did not arrive
+inside the wait window (`page.goto: NS_ERROR_CONNECTION_REFUSED`,
+`challenge did not appear`). Where the widget loaded, 22 of 23 runs passed, and
+the single miss came from a run recorded *before* the widget-wait fix. Solver
+accuracy did not degrade on proxies; latency did.
+
+### Families unlocked by changing IP
+
+The direct IP only ever served two sentences. Through other exit IPs the pool
+changed, including challenges never seen before:
+
+| family | EN | RU | ES |
+| --- | --- | --- | --- |
+| drag a pipe for a rabbit | `Drag the pipe into place to complete the rabbit's path`, `Place the missing pipe so the rabbit can cross` | `Перетащите трубу, чтобы кролик добрался до другой стороны` | `Arrastra el tubo para ayudar al conejo a llegar al otro lado` |
+| drag a spaceship | `Please drag the spaceship to the star` | — | — |
+| semantic question | `Which animal is typically raised on a farm? Click it` | `Какое животное обычно разводят на ферме? Нажмите на него` | `¿Qué animal se cría normalmente en una granja? Haz clic en él` |
+| semantic set | `Find all the items powered by electricity` | — | `Encuentra todos los elementos que funcionan con electricidad` |
+| motion similarity | `Select all animals that move like the example` | — | — |
+| geometric | `Click on all cells where two lines overlap` | `Нажмите на все ячейки, где пересекаются две линии` | `Haga clic en todas las celdas donde se crucen dos líneas` |
+
+**Drag is now verified live**: the pipe and spaceship challenges were accepted
+after `mouse.down → 18 moves → mouse.up`, over multiple pages. One FR run was
+also accepted after a *click* on the missing pipe position, so hCaptcha accepts
+either interaction when the piece lands where it belongs.
+
+Instructions arrive in the language of the widget session (`en-US`, `ru-RU`,
+`es-ES` observed). The solver forwards the sentence as-is; the model answers in
+the same language, so nothing is translated.
+
 ## Comparison with a token service
 
 Same sitekey (`26b661f7-…`), same browser profile, AZcaptcha `HCaptchaTaskProxyless`:
@@ -62,7 +102,8 @@ this generation of challenges.
 
 ## What is not measured
 
-- **Drag challenges.** Implemented, never served. Unproven.
+- **Drag challenges.** Implemented and verified through proxied runs (pipe and
+  spaceship variants, several pages each).
 - **Grid/cell image classification** ("select all images with a bus"): not served
   on these sitekeys. The solver treats it as a click plan over cell centres, but
   no live run exercises it.

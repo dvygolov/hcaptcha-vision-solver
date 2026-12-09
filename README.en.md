@@ -28,11 +28,29 @@ Every run starts in a **fresh browser context**. Without that, an already-solved
 
 Details and the token-service comparison on the same sitekey: [`docs/results.md`](docs/results.md).
 
+### Through a proxy: a different pool
+
+A direct IP serves exactly two sentences. Change the exit IP and the pool changes with it. Through proxied profiles (US / FR / MD / a slow RU one) came challenges never seen before:
+
+| family | example |
+| --- | --- |
+| drag a rabbit | `Drag the pipe into place to complete the rabbit's path` / `Перетащите трубу, чтобы кролик добрался до другой стороны` |
+| drag a spaceship | `Please drag the spaceship to the star` |
+| semantic question | `Which animal is typically raised on a farm? Click it` |
+| semantic set | `Find all the items powered by electricity` |
+| motion similarity | `Select all animals that move like the example` |
+
+**Drag is verified live**: the pipe and the spaceship were accepted after `mouse.down → 18 moves → mouse.up`, over several pages in a row.
+
+Instructions arrive in the language of the widget session (`en-US`, `ru-RU`, `es-ES`) and the solver forwards them as-is — the model answers in the same language.
+
+About proxies: 8 of 31 runs never reached a challenge at all (the proxy refused the connection or the widget did not load in time). Where the widget appeared, 22 of 23 runs were solved. Slow proxies cost delivery reliability, not answer quality — and the widget-wait/reload fix recovers most of those runs.
+
 Honest caveats:
 
 - measurements cover two public sitekeys (hCaptcha's own demo and a hosting panel), one browser profile and one IP;
 - "page accepted" means the widget advanced to the next page or handed out a token, not that a login succeeded;
-- the drag branch is implemented, but no live drag challenge appeared during this session, so treat it as unproven.
+- the drag branch is verified live through proxied runs (pipe and spaceship, several pages each).
 
 ## Quick start
 
@@ -80,6 +98,41 @@ node scripts/solve.js --image shot.png --instruction "Select the item related to
   "confidence": 0.98
 }
 ```
+
+## Install into an agent
+
+The repository *is* the skill: a `SKILL.md` with front matter (`name`, `description`) that Claude Code, Codex, Pi/BB and any Agent Skills-capable assistant can load. Clone it where the agent looks for skills:
+
+```bash
+git clone https://github.com/dvygolov/hcaptcha-vision-solver ~/.claude/skills/hcaptcha-vision-solver   # Claude Code
+git clone https://github.com/dvygolov/hcaptcha-vision-solver ~/.codex/skills/hcaptcha-vision-solver    # Codex
+git clone https://github.com/dvygolov/hcaptcha-vision-solver ~/.pi/agent/skills/user/hcaptcha-vision-solver  # Pi / BB
+```
+
+`agents/openai.yaml` carries the display name, short description and default prompt for OpenAI-compatible surfaces.
+
+The agent needs no captcha-service account and no API key beyond `GEMINI_API_KEY`: Node ≥ 18, `playwright-core`, and a running browser with an open endpoint. Verify the install:
+
+```bash
+node scripts/solve.js --image data/examples/sports-item-racket.png \
+  --instruction "Select the item related to sports and games"
+```
+
+A JSON plan clicking the racket means the skill is live; from there the agent follows `SKILL.md` on its own.
+
+## Browser support
+
+The solver speaks CDP / the Playwright protocol, so it works with any browser that exposes such an endpoint — not literally any browser:
+
+| browser | how to get `--ws` | status |
+| --- | --- | --- |
+| Chrome / Edge / Brave / Chromium | start with `--remote-debugging-port=9222`, take `webSocketDebuggerUrl` from `http://127.0.0.1:9222/json/version` | works |
+| Playwright server | `npx playwright launch-server --browser chromium` → the printed `ws://…` | works |
+| YellowFox (Camoufox) | `YellowFox.Cli.exe profile start --id <id>` → the `endpoint` field | works, all measurements were made on it |
+| Firefox directly (`--remote-debugging-port`) | WebDriver BiDi only | **not supported** |
+| Safari / WebKit | no external client protocol | **not supported** |
+
+In practice: solve in the browser that will submit the form. Anti-detect browsers (Camoufox, Dolphin and friends) qualify when they expose a Playwright/CDP endpoint — YellowFox does.
 
 ## How it works
 

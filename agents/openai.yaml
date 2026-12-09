@@ -1,0 +1,4 @@
+interface:
+  display_name: "hCaptcha Vision Solver"
+  short_description: "Решение точечных hCaptcha моделью зрения в живом браузере"
+  default_prompt: "Используй $hcaptcha-vision-solver, чтобы пройти hCaptcha с выбором объектов или подсчётом, когда токен-сервис отдаёт ERROR_CAPTCHA_UNSOLVABLE."

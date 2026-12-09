@@ -140,6 +140,28 @@ The same sitekey is **never** solved by AZcaptcha: three
 without billing. That is the whole point of this skill — token services cannot
 answer a pointer challenge.
 
+### Through proxies: more families, verified drag
+
+A direct IP keeps serving the same two sentences. Switching exit IP (YellowFox
+proxy profiles: `proxy list` → `profile create --proxy-id <id>` → `profile start`
+→ the returned `endpoint` is the `--ws`) changed the pool:
+
+| family | example |
+| --- | --- |
+| drag rabbit | `Drag the pipe into place to complete the rabbit's path` / `Перетащите трубу, чтобы кролик добрался до другой стороны` / `Arrastra el tubo…` |
+| drag spaceship | `Please drag the spaceship to the star` |
+| semantic question | `Which animal is typically raised on a farm? Click it` |
+| semantic set | `Find all the items powered by electricity` |
+| motion similarity | `Select all animals that move like the example` |
+
+Drag is now verified: `mouse.down → 18 moves → mouse.up` was accepted on several
+pages in a row. Proxied totals: 31 runs → 8 never reached a challenge (proxy
+refused the connection or the widget did not load in time), 22 of the remaining
+23 solved. Solver accuracy held; latency did not.
+
+Instructions arrive in the session language (`en-US`, `ru-RU`, `es-ES`); pass the
+sentence through untranslated.
+
 Measurement trap worth remembering: a solved widget re-issues a token on reload,
 so a runner without fresh contexts reports a fake 100% in seconds. Use
 `scripts/run.js`, which creates a new context per run.
